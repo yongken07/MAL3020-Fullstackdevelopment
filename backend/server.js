@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
 const http = require('http');
@@ -21,6 +21,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api', messageRoutes);
 app.use('/api/logs', logRoutes);
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.get('/', (req, res) => res.send('CampusChat API is up and running!'));
 app.use((req, res) => res.status(404).json({ msg: 'Route not found' }));
 
