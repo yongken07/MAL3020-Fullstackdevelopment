@@ -191,14 +191,22 @@ describe('Messages & moderation', () => {
     const logs = await request(app).get('/api/logs').set(as('admin1'));
     expect(logs.body.map((l) => l.action)).toEqual(expect.arrayContaining(['ASSIGN_MODERATOR', 'MUTE_USER']));
   });
+  test('admin can view a moderation report calculated in a worker', async () => {
+    expect((await request(app).get('/api/admin/reports/moderation').set(as('mod1'))).status).toBe(403);
+    const report = await request(app).get('/api/admin/reports/moderation').set(as('admin1'));
+    expect(report.status).toBe(200);
+    expect(report.body.totalLogs).toBeGreaterThan(0);
+    expect(report.body.actionsPerModerator).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'mod1' })
+    ]));
+    expect(report.body.actionsPerRoom).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Gaming-Club' })
+    ]));
+    expect(report.body.actionsPerDay[0]).toEqual(expect.objectContaining({ date: expect.any(String), count: expect.any(Number) }));
+  });
   test('deleting a room removes its messages', async () => {
     expect((await request(app).delete(`/api/rooms/${roomId}`).set(as('admin1'))).status).toBe(200);
     expect((await request(app).get(`/api/rooms/${roomId}/messages`).set(as('student1'))).status).toBe(404);
     expect(await mongoose.model('Message').countDocuments({ room: roomId })).toBe(0);
   });
 });
-
-
-
-
-

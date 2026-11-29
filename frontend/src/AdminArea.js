@@ -39,17 +39,37 @@ function Logs() {
   return <main className="admin-content"><h1>Moderation Logs</h1>{error && <p className="error">{error}</p>}<section className="admin-card table-wrap">{logs.length ? <table><thead><tr><th>Time</th><th>Action</th><th>Who did it</th><th>Target user</th><th>Room</th><th>Details</th></tr></thead><tbody>{logs.map((log) => <tr key={log._id}><td>{new Date(log.createdAt).toLocaleString()}</td><td>{log.action}</td><td>{log.performedBy?.name || 'Unknown'}</td><td>{log.targetUser?.name || '-'}</td><td>{log.room?.name || '-'}</td><td>{log.details || '-'}</td></tr>)}</tbody></table> : <p className="muted">No moderation logs yet.</p>}</section></main>;
 }
 
+function ReportList({ title, items, label }) {
+  return <section className="report-section"><h2>{title}</h2>{items.length ? <ul className="report-list">{items.map((item) => <li key={item.id || item.date}><span>{item[label]}</span><strong>{item.count}</strong></li>)}</ul> : <p className="muted">No moderation actions recorded.</p>}</section>;
+}
+
+function ModerationReport({ report, error, refresh }) {
+  return <main className="admin-content"><div className="report-heading"><div><h1>Moderation report</h1><p>Live moderation activity summary.</p></div><button className="primary" onClick={refresh}>Refresh report</button></div>{error && <p className="error">{error}</p>}
+    {report && <><section className="admin-card"><h2>Total logged actions</h2><p className="report-total">{report.totalLogs}</p></section><section className="admin-card report-grid"><ReportList title="Actions per moderator" items={report.actionsPerModerator} label="label" /><ReportList title="Actions per room" items={report.actionsPerRoom} label="label" /><ReportList title="Actions per day" items={report.actionsPerDay} label="date" /></section></>}
+  </main>;
+}
+
 function AdminArea({ user, onLogout }) {
   const [rooms, setRooms] = useState([]);
+  const [report, setReport] = useState(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
-  const loadRooms = useCallback(async () => { try { setError(''); setRooms((await api.get('/rooms')).data); } catch (err) { setError(errorMessage(err)); } }, []);
-  useEffect(() => { loadRooms(); }, [loadRooms]);
-  const createRoom = async (event) => { event.preventDefault(); try { await api.post('/rooms', { name, description }); setName(''); setDescription(''); loadRooms(); } catch (err) { setError(errorMessage(err)); } };
-  const updateRoom = async (id, nextName, nextDescription) => { try { await api.put(`/rooms/${id}`, { name: nextName, description: nextDescription }); loadRooms(); } catch (err) { setError(errorMessage(err)); throw err; } };
-  const deleteRoom = async (id) => { try { await api.delete(`/rooms/${id}`); loadRooms(); } catch (err) { setError(errorMessage(err)); } };
+  const loadAdminData = useCallback(async () => {
+    try {
+      setError('');
+      const [roomsResponse, reportResponse] = await Promise.all([api.get('/rooms'), api.get('/admin/reports/moderation')]);
+      setRooms(roomsResponse.data);
+      setReport(reportResponse.data);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }, []);
+  useEffect(() => { loadAdminData(); }, [loadAdminData]);
+  const createRoom = async (event) => { event.preventDefault(); try { await api.post('/rooms', { name, description }); setName(''); setDescription(''); await loadAdminData(); } catch (err) { setError(errorMessage(err)); } };
+  const updateRoom = async (id, nextName, nextDescription) => { try { await api.put(`/rooms/${id}`, { name: nextName, description: nextDescription }); await loadAdminData(); } catch (err) { setError(errorMessage(err)); throw err; } };
+  const deleteRoom = async (id) => { try { await api.delete(`/rooms/${id}`); await loadAdminData(); } catch (err) { setError(errorMessage(err)); } };
   const home = <AdminHome rooms={rooms} name={name} description={description} error={error} setName={setName} setDescription={setDescription} createRoom={createRoom} deleteRoom={deleteRoom} updateRoom={updateRoom} />;
-  return <div className="admin-page"><header className="admin-header"><div><strong>{user.name}</strong> <span className="badge badge-admin">admin</span></div><nav className="admin-nav"><NavLink to="/admin">Rooms</NavLink><NavLink to="/admin/moderators">Moderators</NavLink><NavLink to="/admin/logs">Moderation Logs</NavLink></nav><button className="link" onClick={onLogout}>Logout</button></header><Routes><Route path="rooms/:roomId" element={<ChatRoom user={user} />} /><Route path="moderators" element={<Moderators rooms={rooms} refreshRooms={loadRooms} />} /><Route path="logs" element={<Logs />} /><Route path="*" element={home} /></Routes></div>;
+  return <div className="admin-page"><header className="admin-header"><div><strong>{user.name}</strong> <span className="badge badge-admin">admin</span></div><nav className="admin-nav"><NavLink to="/admin">Rooms</NavLink><NavLink to="/admin/moderators">Moderators</NavLink><NavLink to="/admin/logs">Moderation Logs</NavLink><NavLink to="/admin/reports">Reports</NavLink></nav><button className="link" onClick={onLogout}>Logout</button></header><Routes><Route path="rooms/:roomId" element={<ChatRoom user={user} />} /><Route path="moderators" element={<Moderators rooms={rooms} refreshRooms={loadAdminData} />} /><Route path="logs" element={<Logs />} /><Route path="reports" element={<ModerationReport report={report} error={error} refresh={loadAdminData} />} /><Route path="*" element={home} /></Routes></div>;
 }
 export default AdminArea;
